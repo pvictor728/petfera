@@ -1,0 +1,37 @@
+name: petfera
+
+services:
+  banco:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: petfera
+      POSTGRES_USER: petfera
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?preencha o arquivo .env}
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - dados:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "localhost", "-U", "petfera"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: api
+    environment:
+      DB_URL: jdbc:postgresql://banco:5432/petfera
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DEMO: ${DEMO:-false}
+    # As rotas ainda não pedem login: só este computador acessa.
+    ports:
+      - "127.0.0.1:8081:8080"
+    depends_on:
+      banco:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/veterinarios"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  dados:
